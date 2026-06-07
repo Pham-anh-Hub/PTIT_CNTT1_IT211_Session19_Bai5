@@ -1,0 +1,24 @@
+Phần 1 - Thiết kế kiến trúc:
+1. Đăng nhập và dấu cặp Token
+    Client -> AuthController -> AuthenticationManager -> JwtService
+        - Người dùng gửi username/password.
+        - Hệ thống xác thực đúng thì cấp:
+            + Access Token: sống ngắn, dùng gọi API.
+            + Refresh Token: sống dài hơn, dùng xin Access Token mới.
+            + Refresh Token nên được lưu trong DB kèm userId, deviceId, expiresAt, revoked.
+        - request đi qua filter chain; token hợp lệ sẽ được đưa vào SecurityContext để controller dùng tiếp.
+        Spring Security servlet support được xây trên Filters, và SecurityContext chứa thông tin Authentication.
+
+2. Luồng 2: Dùng Refresh Token đổi Access Token mới
+   Client -> /api/auth/refresh -> RefreshTokenService -> RefreshTokenRepository
+       Client gửi Refresh Token.
+       Server kiểm tra:
+            token có tồn tại không, có hết hạn không,có bị revoke không.
+       Hợp lệ thì cấp Access Token mới.
+       Nên dùng refresh token rotation: mỗi lần refresh thì phát hành token mới và vô hiệu hóa token cũ để giảm rủi ro bị replay
+
+3. Luồng 3: Revoke token
+   Admin/User -> /api/auth/revoke -> RefreshTokenService -> RefreshTokenRepository
+       + Logout hiện tại: chỉ revoke token của đúng deviceId.
+       + Logout tất cả thiết bị: revoke toàn bộ token theo userId.
+       + Đây là phần “panic button” để cắt toàn bộ quyền truy cập ngay khi cần.
